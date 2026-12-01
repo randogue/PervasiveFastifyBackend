@@ -1,0 +1,1182 @@
+//get the fastify module
+import Fastify from 'fastify';
+
+//get firebase.js's db object
+import { db } from './firebase.js';
+
+//get the authentication function
+import { loginUser, registerUser, requireAuth } from './authService.js';
+
+//get schemas
+import { Schematics } from './schematicsHolder.js';
+
+//get the function to start mqtt
+import { StartMqtt } from './mqtt.js';
+
+
+
+
+/*======================================== Initialization ========================================*/
+
+//create a fastify object
+const fastify = Fastify({
+  logger: true
+});
+
+
+
+
+
+
+/*======================================== Routes/Methods ========================================*/
+
+//create http method for "GET/" which returns a json with greeting inside it
+fastify.get(
+  '/',
+  async function (request, reply) { //asynchronous function call (allows the use of await). request: incoming request, reply: allows contol over outgoing reply
+    return { message: '"GET/" is called' };
+  }
+); //this creates a route where when a matching request is received, fastify runs the function
+
+
+
+
+
+//get many devices from one user
+fastify.get(
+  '/devices',
+  { preHandler: requireAuth },
+  async function (request, reply) {
+    //get the param
+    const user_id = request.user.uid;
+
+    //get snapshot
+    const snapshot = await db
+      .ref('devices')
+      .orderByChild("user_id")
+      .equalTo(user_id)
+      .get();
+
+    //prepare an empty array that will be returned
+    const devices = [];
+
+    //each child snapshot within the devices snapshot, will be listed into the devices array
+    snapshot.forEach((childSnapshot) => {
+      devices.push({
+        ...childSnapshot.val()
+      });
+    });
+
+    //if no data was found
+    if (devices.length < 1) {
+      return reply.code(404).send({ message: 'Data not found' });
+    }
+    //return devices
+    return { devices };
+  }
+);
+
+
+
+//get one device from one user
+fastify.get(
+  '/devices/:device_id',
+  { preHandler: requireAuth, schema: Schematics.device_paramSchema },
+  async function (request, reply) {
+    //get the param
+    const user_id = request.user.uid;
+    const device_id = request.params.device_id.trim();
+
+    //get snapshot
+    const snapshot = await db
+      .ref('devices/'+device_id)
+      .get();
+    const device = {...snapshot.val()};
+
+    //validate user and data
+    if (device.user_id !== user_id) {
+      return reply.code(404).send({ message: 'Data not found' });
+    }
+
+    //return devices
+    return reply.send(device);
+  }
+);
+
+
+
+//get many rooms from one user
+fastify.get(
+  '/rooms',
+  { preHandler: requireAuth },
+  async function (request, reply) {
+    //get the param
+    const user_id = request.user.uid;
+
+    //get snapshot
+    const snapshot = await db
+      .ref('rooms')
+      .orderByChild("user_id")
+      .equalTo(user_id)
+      .get();
+
+    //prepare an empty array that will be returned
+    const rooms = [];
+
+    //each child snapshot within the rooms snapshot, will be listed into the rooms array
+    snapshot.forEach((childSnapshot) => {
+      rooms.push({
+        ...childSnapshot.val()
+      });
+    });
+
+    //if no data was found
+    if (rooms.length < 1) {
+      return reply.code(404).send({ message: 'Data not found' });
+    }
+    //return rooms
+    return reply.send({ rooms });
+  }
+);
+
+
+
+//get one room from one user
+fastify.get(
+  '/rooms/:room_id',
+  { preHandler: requireAuth, schema: Schematics.room_paramSchema },
+  async function (request, reply) {
+    //get the param
+    const user_id = request.user.uid;
+    const room_id = request.params.room_id.trim();
+
+    //get snapshot
+    const snapshot = await db
+      .ref('rooms/'+room_id)
+      .get();
+    const room = {...snapshot.val()};
+
+    //validate user and data
+    if (room.user_id !== user_id) {
+      return reply.code(404).send({ message: 'Data not found' });
+    }
+
+    //return room
+    return reply.send({ room });
+  }
+);
+
+
+
+//get many logs from one user
+fastify.get(
+  '/logs',
+  { preHandler: requireAuth },
+  async function (request, reply) {
+    //get the param
+    const user_id = request.user.uid;
+
+    //get snapshot
+    const snapshot = await db
+      .ref('logs/' + user_id)
+      .get();
+
+    //prepare an empty array that will be returned
+    const logs = [];
+
+    //each child snapshot within the logs snapshot, will be listed into the logs array
+    snapshot.forEach((childSnapshot) => {
+      logs.push({
+        ...childSnapshot.val()
+      });
+    });
+
+    //if no data was found
+    if (logs.length < 1) {
+      return reply.code(404).send({ message: 'Data not found' });
+    }
+    //return logs
+    return { logs };
+  }
+);
+
+
+
+//get one log from one user
+fastify.get(
+  '/logs/:log_id',
+  { preHandler: requireAuth, schema: Schematics.log_paramSchema },
+  async function (request, reply) {
+    //get the param
+    const user_id = request.user.uid;
+    const log_id = request.params.log_id.trim();
+
+    //get snapshot
+    const snapshot = await db
+      .ref('logs/' + user_id + '/' + log_id)
+      .get();
+
+    //prepare an empty array that will be returned
+    const log = {...snapshot.val()};
+
+    //validate data
+    if (log.log_id !== log_id) {
+      return reply.code(404).send({ message: 'Data not found' });
+    }
+
+    //return logs
+    return reply.send(log);
+  }
+);
+
+
+
+//get many logs from one device
+fastify.get(
+  '/devices/:device_id/logs',
+  { preHandler: requireAuth, schema: Schematics.device_paramSchema },
+  async function (request, reply) {
+    //get the param
+    const user_id = request.user.uid;
+    const device_id = request.params.device_id.trim();
+
+    //get snapshot
+    const snapshot = await db
+      .ref('logs/' + user_id + '/')
+      .get();
+
+    //prepare an empty array that will be returned
+    const logs = [];
+
+    //insert array with the log data that fits the specified log_id
+    snapshot.forEach((childSnapshot) => {
+      if (childSnapshot.child('device_id').val() === device_id) {
+        logs.push({
+          ...childSnapshot.val()
+        });
+      }
+    });
+
+    //if no data was found
+    if (logs.length < 1) {
+      return reply.code(404).send({ message: 'Data not found' });
+    }
+    //return logs
+    return reply.send({ logs });
+  }
+);
+
+
+
+//get one log from one device
+fastify.get(
+  '/devices/:device_id/logs/:log_id',
+  { preHandler: requireAuth, schema: Schematics.device_log_paramSchema },
+  async function (request, reply) {
+    //get the param
+    const user_id = request.user.uid;
+    const device_id = request.params.device_id.trim();
+    const log_id = request.params.log_id.trim();
+
+    //get snapshot
+    const snapshot = await db
+      .ref('logs/' + user_id + '/' + log_id)
+      .get();
+    const log = {...snapshot.val()};
+
+    //validate data
+    if (log.device_id !== device_id) {
+      return reply.code(404).send({ message: 'Data not found' });
+    }
+
+    //return logs
+    return reply.send(log);
+  }
+);
+
+
+
+//get many logs from one room
+fastify.get(
+  '/rooms/:room_id/logs',
+  { preHandler: requireAuth, schema: Schematics.room_paramSchema },
+  async function (request, reply) {
+    //get the param
+    const user_id = request.user.uid;
+    const room_id = request.params.room_id.trim();
+
+    //validate room
+    const roomSnapshot = await db
+      .ref('rooms/' + room_id)
+      .get();
+    const room = {...roomSnapshot.val()};
+    //if room's user_id does not match
+    if (room.user_id !== user_id) {
+      return reply.code(404).send({message: 'Data not found'});
+    }
+
+    //get devices id from rdlinks based on the validated room
+    const rdlinkSnapshot = await db
+      .ref('room_device_links')
+      .orderByChild('room_id')
+      .equalTo(room_id)
+      .get();
+    const devices = [];
+    rdlinkSnapshot.forEach(function (childSnapshot) {
+      const rdlink = {...childSnapshot.val()};
+      devices.push(rdlink.device_id);
+    });
+
+    //get snapshot based on the room's device id
+    const snapshot = await db
+      .ref('logs/' + user_id + '/')
+      .get();
+
+    //prepare an empty array that will be returned
+    const logs = [];
+
+    //insert array with the log data that fits the devices id found in room's rdlinks
+    snapshot.forEach(function (childSnapshot) {
+      if (devices.includes(childSnapshot.child('device_id').val())) {
+        logs.push({...childSnapshot.val()});
+      }
+    });
+
+    //if no data was found
+    if (logs.length < 1) {
+      return reply.code(404).send({ message: 'Data not found' });
+    }
+    //return log
+    return reply.send(logs);
+  }
+);
+
+
+
+//get one log from one room
+fastify.get(
+  '/rooms/:room_id/logs/:log_id',
+  { preHandler: requireAuth, schema: Schematics.room_log_paramSchema },
+  async function (request, reply) {
+    //get the param
+    const user_id = request.user.uid;
+    const room_id = request.params.room_id.trim();
+    const log_id = request.params.log_id.trim();
+
+    //validate room
+    const roomSnapshot = await db
+      .ref('rooms/' + room_id)
+      .get();
+    const room = {...roomSnapshot.val()};
+    //if room's user_id does not match
+    if (room.user_id !== user_id) {
+      return reply.code(404).send({message: 'Data not found'});
+    }
+
+    //get devices id from rdlinks based on the validated room
+    const rdlinkSnapshot = await db
+      .ref('room_device_links')
+      .orderByChild('room_id')
+      .equalTo(room_id)
+      .get();
+    const devices = [];
+    rdlinkSnapshot.forEach(function (childSnapshot) {
+      const rdlink = {...childSnapshot.val()};
+      devices.push(rdlink.device_id);
+    });
+
+    //get snapshot based on the log_id
+    const snapshot = await db
+      .ref('logs/' + user_id + '/' + log_id)
+      .get();
+    const log = {...snapshot.val()};
+    
+    //validate log by checking if it's device_id matches with any of the device id found via rdlinks
+    if (!devices.includes(log.device_id)) {
+      return reply.code(404).send({message: 'Data not found (include)'});
+    }
+
+    //return log
+    return reply.send(log);
+  }
+);
+
+
+
+//get many rdlinks from one specified user's device
+fastify.get(
+  '/devices/:device_id/room_device_links',
+  { preHandler: requireAuth, schema: Schematics.device_paramSchema },
+  async function (request, reply) {
+    //get the param
+    const user_id = request.user.uid;
+    const device_id = request.params.device_id.trim();
+
+    //validate device
+    //get the device
+    const deviceSnapshot = await db
+      .ref('devices/' + device_id)
+      .get();
+    const device = {...deviceSnapshot.val()};
+
+    //validate device
+    if (device.user_id !== user_id) {
+      return reply.code(404).send({message: 'Data not found'});
+    }
+
+    //prepare an empty array that will be returned
+    const rdlinks = [];
+
+    //get rdlinks data based on the specified device id
+    const snapshot = await db
+      .ref('room_device_links/')
+      .orderByChild('device_id')
+      .equalTo(device_id)
+      .get();
+
+    //insert data to array
+    snapshot.forEach(function (childSnapshot) {
+      rdlinks.push({
+        ...childSnapshot.val()
+      });
+    });
+
+    //return rdlinks
+    return reply.send({ rdlinks });
+  }
+);
+
+
+
+//get rdlinks from specified user's room
+fastify.get(
+  '/rooms/:room_id/room_device_links',
+  { preHandler: requireAuth, schema: Schematics.room_paramSchema },
+  async function (request, reply) {
+    //get the param
+    const user_id = request.user.uid;
+    const room_id = request.params.room_id.trim();
+
+    //validate room
+    //get the room
+    const roomSnapshot = await db
+      .ref('rooms/' + room_id)
+      .get();
+    const room = {...roomSnapshot.val()};
+
+    //validate room
+    if (room.user_id !== user_id) {
+      return reply.code(404).send({message: 'Data not found'});
+    }
+
+    //prepare an empty array that will be returned
+    const rdlinks = [];
+
+    //get rdlinks data based on the specified room id
+    const snapshot = await db
+      .ref('room_device_links/')
+      .orderByChild('room_id')
+      .equalTo(room_id)
+      .get();
+
+    //insert data to array
+    snapshot.forEach((childSnapshot) => {
+      rdlinks.push({
+        ...childSnapshot.val()
+      });
+    });
+
+    //return rdlinks
+    return reply.send({ rdlinks });
+  }
+);
+
+
+
+//create device
+fastify.post(
+  '/devices',
+  { preHandler: requireAuth, schema: Schematics.create_device_bodySchema },
+  async function (request, reply) {
+    //enforce string content for device_type and state
+    if (request.body.device_type !== "door") {
+      request.body.device_type = 'window'; //window is the default
+    }
+    if (request.body.state !== "close") {
+      request.body.state = 'open'; //this is the default
+    }
+
+    //extract body
+    const user_id = request.user.uid;
+    const device_id = request.body.device_id.trim();
+    const device_name = request.body.device_name;
+    const device_type = request.body.device_type;
+    const state = request.body.state;
+    const x = request.body.x;
+    const y = request.body.y;
+    
+
+    //query
+    await db.ref(`devices/${device_id}`).set({
+      device_id: device_id,
+      user_id: user_id,
+      device_name: device_name,
+      device_type: device_type,
+      state: state,
+      x: x,
+      y: y
+    });
+
+    return reply.code(201).send({
+        device_id: device_id,
+        user_id: user_id,
+        device_name: device_name,
+        device_type: device_type,
+        state: state,
+        x: x,
+        y: y
+    });
+  }
+);
+
+
+
+//create room
+fastify.post(
+  '/rooms',
+  { preHandler: requireAuth, schema: Schematics.create_room_bodySchema },
+  async function (request, reply) {
+    //extract request
+    const user_id = request.user.uid;
+    const room_name = request.body.room_name;
+    const width = request.body.width;
+    const height = request.body.height;
+    const x = request.body.x;
+    const y = request.body.y;
+
+
+    //create new room_id
+    const new_room_ref = db.ref('rooms').push();
+    const new_room_id = new_room_ref.key;
+
+    //query
+    await new_room_ref.set({
+      room_id: new_room_id,
+      user_id: user_id,
+      room_name: room_name,
+      width: width,
+      height: height,
+      x: x,
+      y: y
+    });
+
+    //respond
+    return reply.code(201).send({
+        room_id: new_room_id,
+        user_id: user_id,
+        room_name: room_name,
+        width: width,
+        height: height,
+        x: x,
+        y: y
+    });
+  }
+);
+
+
+
+//create room device link
+fastify.post(
+  '/room_device_links',
+  { preHandler: requireAuth, schema: Schematics.create_rdlink_bodySchema },
+  async function (request, reply) {
+    //extract request
+    const user_id = request.user.uid;
+    const room_id = request.body.room_id.trim();
+    const device_id = request.body.device_id.trim();
+
+    //validate room id
+    const roomSnapshot = await db.ref('rooms/'+room_id)
+      .get();
+    const room = {...roomSnapshot.val()};
+    if (room.user_id !== user_id) {
+      return reply.code(404).send({message:'Data not found'});
+    }
+    
+    //validate device id
+    const deviceSnapshot = await db.ref('devices/' + device_id)
+      .get();
+    const device = {...deviceSnapshot.val()};
+    if (device.user_id !== user_id) {
+      return reply.code(404).send('Data not found');
+    }
+
+    //to prevent the creation of duplicate
+    //query user's rdlink
+    const rdlinkSnapshot = await db.ref('room_device_links')
+      .orderByChild('user_id')
+      .equalTo(user_id)
+      .get();
+
+    //look for any rdlink that have the same room_id and device_id
+    const rdlinkArray = [];
+    rdlinkSnapshot.forEach(function(rdlink) {
+      //insert to array if it matches
+      if (rdlink.child('room_id').val() === room_id && rdlink.child('device_id').val() === device_id) {
+        rdlinkArray.push({...rdlink.val()});
+      }
+    });
+
+    //if found
+    if (rdlinkArray.length > 0) {
+      return reply.code(409).send({message: 'Same room+device combination already existed'});
+    }
+
+    //if everything ran normally, create new rdlink
+    
+    //create new rdlink_id
+    const new_rdlink_ref = db.ref('room_device_links').push();
+    const new_rdlink_id =  new_rdlink_ref.key;
+
+    //insert rdlink
+    await new_rdlink_ref.set({
+      rdlink_id: new_rdlink_id,
+      user_id: user_id,
+      room_id: room_id,
+      device_id: device_id
+    });
+
+    //respond
+    return reply.code(201).send({
+      rdlink_id: new_rdlink_id,
+      user_id: user_id,
+      room_id: room_id,
+      device_id: device_id
+    });
+  }
+);
+
+
+
+//create log [not gonna be made]
+
+
+
+//update device (updatable: [device_name, device_type, x, y])
+fastify.patch(
+  '/devices/:device_id',
+  {preHandler: requireAuth, schema: Schematics.update_device_bodySchema},
+  async function (request, reply) {
+    //extract request
+    const user_id = request.user.uid;
+    const device_id = request.params.device_id.trim();
+
+    //find device
+    const deviceRef = db.ref('devices/' + device_id);
+
+    //validate device
+    const deviceSnapshot = await deviceRef
+      .get();
+    const device = {...deviceSnapshot.val()};
+
+    //validate data
+    if (device.user_id !== user_id) {
+      return reply.code(404).send({message: 'Data not found'});
+    }
+
+    //prepare the update payload (updates: [device_name, device_type, x, y])
+    const updates = {};
+    if (request.body.device_name !== undefined) {
+      updates.device_name = request.body.device_name.trim();
+    }
+    if (request.body.device_type !== undefined) {
+      //can only be window or door (default: window)
+      if (request.body.device_type !== 'door') { //if it's not door, change to window, if its door, proceed
+        request.body.device_type = 'window';
+      }
+      updates.device_type = request.body.device_type;
+    }
+    if (request.body.state !== undefined) {
+      //can only be window or door (default: open)
+      if (request.body.state !== 'closed') {
+        request.body.state = 'open';
+      }
+      updates.device_type = request.body.device_type;
+    }
+    if (request.body.x !== undefined) {
+      updates.x = request.body.x;
+    }
+    if (request.body.y !== undefined) {
+      updates.y = request.body.y;
+    }
+
+    //send payload to firebase via update
+    await deviceRef.update(updates);
+
+    //get latest device data
+    const newSnapshot = await deviceRef.get();
+
+    //return latest device data
+    return reply.send({
+      ...newSnapshot.val()
+    })
+  }
+);
+
+
+
+//update room
+fastify.patch(
+  '/rooms/:room_id',
+  {preHandler: requireAuth, schema: Schematics.update_room_bodySchema},
+  async function (request, reply) {
+    //extract request
+    const user_id = request.user.uid;
+    const room_id = request.params.room_id.trim();
+
+    //find room
+    const roomRef = db.ref('rooms/' + room_id);
+
+    //validate room
+    const roomSnapshot = await roomRef
+      .get();
+    const room = {...roomSnapshot.val()};
+
+    //validate data
+    if (room.user_id !== user_id) {
+      return reply.code(404).send({message: 'Data not found'});
+    }
+
+    //prepare the update payload (updates: [room_name, width, height, x, y])
+    const updates = {};
+    if (request.body.room_name !== undefined) {
+      updates.room_name = request.body.room_name.trim();
+    }
+    if (request.body.width !== undefined) {
+      updates.width = request.body.width;
+    }
+    if (request.body.height !== undefined) {
+      updates.height = request.body.height;
+    }
+    if (request.body.x !== undefined) {
+      updates.x = request.body.x;
+    }
+    if (request.body.y !== undefined) {
+      updates.y = request.body.y;
+    }
+
+    //send payload to firebase via update
+    await roomRef.update(updates);
+
+    //get latest room data
+    const newSnapshot = await roomRef.get();
+
+    //return latest room data
+    return reply.send({
+      ...newSnapshot.val()
+    })
+  }
+);
+
+
+
+
+
+//update room device link
+fastify.patch(
+  '/room_device_links/:rdlink_id',
+  {preHandler: requireAuth, schema: Schematics.device_update_rdlink_bodySchema},
+  async function (request, reply) {
+    //extract request
+    const user_id = request.user.uid;
+    const rdlink_id = request.params.rdlink_id.trim();
+
+    //find rdlink
+    const rdlinkRef = db.ref('room_device_links/'+rdlink_id);
+    
+    //validate rdlink
+    const snapshot = await rdlinkRef
+      .get();
+    const currentRdlink = {...snapshot.val()}; //will reflect final rdlink data. used to check if it will be a duplicate
+
+    //validate data
+    if (currentRdlink.user_id !== user_id) {
+      return reply.code(404).send({message: 'Data not found'});
+    }
+
+
+    //process the update request
+    const updates = {};
+
+    //room_id defined
+    if (request.body.room_id !== undefined) {
+      //room_id got defined by the request
+      currentRdlink.room_id = request.body.room_id.trim();
+      //validate room
+      const roomSnapshot = await db.ref('rooms/' + currentRdlink.room_id)
+        .get();
+      const room = {...roomSnapshot.val()};
+      if (room.user_id !== user_id) {
+        return reply.code(404).send({message: 'Data not found'});
+      }
+      //set the payload
+      updates.room_id = currentRdlink.room_id;
+    }
+
+    //device_id defined
+    const deviceArray = [];
+    if (request.body.device_id !== undefined) {
+      //device_id got defined by the request
+      currentRdlink.device_id = request.body.device_id.trim();
+      //validate device
+      const deviceSnapshot = await db.ref('devices/' + currentRdlink.device_id)
+        .get();
+      const device = {...deviceSnapshot.val()};
+      if (device.user_id !== user_id) {
+        return reply.code(404).send({message: 'Data not found'});
+      }
+      //set the payload
+      updates.device_id = request.body.device_id;
+    }
+
+    //to prevent any duplication from created
+    //query all the rdlinks from user
+    const rdlinkSnapshot = await db.ref('room_device_links')
+      .orderByChild('user_id')
+      .equalTo(user_id)
+      .get();
+
+    //look for any rdlink that have the same room_id and device_id
+    const rdlinkArray = [];
+    rdlinkSnapshot.forEach(function(rdlink) {
+      //insert to array if it matches
+      if (rdlink.child('room_id').val() === currentRdlink.room_id && rdlink.child('device_id').val() === currentRdlink.device_id) {
+        rdlinkArray.push({...rdlink.val()});
+      }
+    });
+
+    //if twin is found
+    if (rdlinkArray.length > 0) {
+      return reply.code(409).send({message: 'Same room+device combination already existed'});
+    }
+
+    //send payload to firebase via update
+    await rdlinkRef.update(updates);
+
+    //get latest rdlink data
+    const newSnapshot = await rdlinkRef.get();
+
+    //return latest rdlink data
+    return reply.send({
+      ...newSnapshot.val()
+    });
+  }
+);
+
+
+
+
+
+//delete device
+fastify.delete(
+  '/devices/:device_id',
+  {preHandler: requireAuth, schema: Schematics.device_paramSchema},
+  async function (request, reply) {
+    //extract request
+    const user_id = request.user.uid;
+    const device_id = request.params.device_id.trim();
+
+    //validate device
+    const deviceRef = db.ref('devices/' + device_id);
+    const snapshot = await deviceRef.get();
+    const device = {...snapshot.val()};
+    
+    //validate data
+    if (device.user_id !== user_id) {
+      return reply.code(404).send({message: 'Data not found'});
+    }
+
+    //delete firebase data
+    deviceRef.remove();
+
+    return reply.send({
+      message: `Device (id: ${device.device_id}) deleted`,
+      device_id: device.device_id
+    });
+  }
+);
+
+
+
+
+
+//delete room
+fastify.delete(
+  '/rooms/:room_id',
+  {preHandler: requireAuth, schema: Schematics.room_paramSchema},
+  async function (request, reply) {
+    //extract request
+    const user_id = request.user.uid;
+    const room_id = request.params.room_id.trim();
+
+    //validate room
+    const roomRef = db.ref('rooms/' + room_id);
+    const snapshot = await roomRef.get();
+    const room = {...snapshot.val()};
+    
+    //validate data
+    if (room.user_id !== user_id) {
+      return reply.code(404).send({message: 'Data not found'});
+    }
+
+    //delete firebase data
+    roomRef.remove();
+
+    return reply.send({
+      message: `Room (id: ${room.room_id}) deleted`,
+      room_id: room.room_id
+    });
+  }
+);
+
+
+
+
+
+//delete log
+fastify.delete(
+  '/logs/:log_id',
+  {preHandler: requireAuth, schema: Schematics.log_paramSchema},
+  async function (request, reply) {
+    //extract request
+    const user_id = request.user.uid;
+    const log_id = request.params.log_id.trim();
+
+    //validate log
+    const logRef = db.ref('logs/' + log_id);
+    const snapshot = await logRef.get();
+    const log = {...snapshot.val()};
+    
+    //validate data
+    if (log.user_id !== user_id) {
+      return reply.code(404).send({message: 'Data not found'});
+    }
+
+    //delete firebase data
+    logRef.remove();
+
+    return reply.send({
+      message: `Log (id: ${log.log_id}) deleted`,
+      log_id: log.log_id
+    });
+  }
+);
+
+
+
+
+
+//delete room device link
+fastify.delete(
+  '/room_device_links/:rdlink_id',
+  {preHandler: requireAuth, schema: Schematics.rdlink_paramSchema},
+  async function (request, reply) {
+    //extract request
+    const user_id = request.user.uid;
+    const rdlink_id = request.params.rdlink_id.trim();
+
+    //validate rdlink
+    const rdlinkRef = db.ref('room_device_links/' + rdlink_id);
+    const snapshot = await rdlinkRef.get();
+    const rdlink = {...snapshot.val()};
+    
+    //validate data
+    if (rdlink.user_id !== user_id) {
+      return reply.code(404).send({message: 'Data not found'});
+    }
+
+    //delete firebase data
+    rdlinkRef.remove();
+
+    return reply.send({
+      message: `Room device link (id: ${rdlink.rdlink_id}) deleted`,
+      rdlink_id: rdlink.rdlink_id
+    });
+  }
+);
+
+
+
+
+
+//
+
+
+
+
+
+/*==================================== Authentications Routes ====================================*/
+
+
+//register (will create an account) (this returns uid, idToken, refreshToken, and expiresIn)
+//curl -X POST "http://localhost:3000/auth/register" -H "Content-Type: application/json" -d "{\"email\": \"asdf1@gmail.com\", \"password\": \"Asdf1\"}"
+fastify.post(
+  '/auth/register',
+  { schema: Schematics.email_password_bodySchema },
+  async function (request, reply) {
+    //extract the body
+    const email = request.body.email.toLowerCase().trim();
+    const password = request.body.password;
+
+    try {
+      //register email with password
+      const result = await registerUser(email, password);
+
+      //returns the result
+      return reply.code(201).send({
+        uid: result.localId,
+        idToken: result.idToken,
+        refreshToken: result.refreshToken,
+        expiresIn: result.expiresIn
+      });
+    }
+    catch (error) {
+      if (error.firebaseCode === 'EMAIL_EXISTS') {
+        return reply.code(409).send({
+          message: 'An account with this email already exists'
+        });
+      }
+
+      if (error.firebaseCode === 'WEAK_PASSWORD') {
+        return reply.code(400).send({
+          message: 'Password is too weak'
+        });
+      }
+
+      request.log.error(error);
+      return reply.code(502).send({
+        message: 'Could not create account'
+      });
+    }
+  }
+);
+
+
+
+//login (this returns {uid, idToken, refreshToken, and expiresIn} without creating account)
+//curl -X POST "http://localhost:3000/auth/login" -H "Content-Type: application/json" -d "{\"email\": \"asdf1@gmail.com\", \"password\": \"Asdfasdf1\"}"
+fastify.post(
+  '/auth/login',
+  { schema: Schematics.email_password_bodySchema },
+  async function (request, reply) {
+    //extract body
+    const email = request.body.email;
+    const password = request.body.password;
+
+    try {
+      //login with email and password
+      const result = await loginUser(email, password);
+
+      //return the result
+      return {
+        uid: result.localId,
+        idToken: result.idToken,
+        refreshToken: result.refreshToken,
+        expiresIn: result.expiresIn
+      };
+    }
+    catch (error) {
+      const firebaseCode = error.firebaseCode;
+
+      if (
+        firebaseCode === 'EMAIL_NOT_FOUND' ||
+        firebaseCode === 'INVALID_PASSWORD' ||
+        firebaseCode === 'INVALID_LOGIN_CREDENTIALS'
+      ) {
+        return reply.code(401).send({
+          message: 'Invalid email or password'
+        });
+      }
+
+      if (firebaseCode === 'USER_DISABLED') {
+        return reply.code(403).send({
+          message: 'This account has been disabled'
+        });
+      }
+
+      request.log.error(error);
+      return reply.code(502).send({
+        message: 'Could not sign in'
+      });
+    }
+  }
+);
+
+
+
+
+
+/*================================== Setting up Port and Server ==================================*/
+//import { backend } from '../BackendServerApi.js'; //testing asdf
+//setup ports and connection
+try {
+  //listens to a port (3000) in a local host (127.0.0.1)
+  await fastify.listen(
+    {
+      port: 3000,
+      host: '127.0.0.1'
+    }
+  );
+
+  //start mqtt (placed at this "try-catch" so that if fastify failed, startMqtt won't fire)
+  StartMqtt(); //and also to catch error
+  //StartMqtt() will attach a listener that will update firebase based on mqtt's messages
+  
+  //testing asdf
+  //const result = await backend.Login('dummy@secure.entry.com', 'admin123');
+  //console.log(await backend.GetDevices());
+}
+
+//process the error
+catch (error) {
+  fastify.log.error(error);
+  process.exit(1);
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
