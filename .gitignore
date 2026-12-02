@@ -3,3 +3,6 @@ node_modules/
 
 #ignore every file named:
 BackendServerApi.js
+
+#ignore file in this directory named:
+/Testing.js
