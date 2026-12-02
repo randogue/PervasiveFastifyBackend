@@ -1009,7 +1009,61 @@ fastify.delete(
 
 
 
-//
+/*========================================== Live data ===========================================*/
+
+//Device state
+fastify.get(
+  '/devices/:device_id/events',
+  {preHandler: requireAuth, schema: Schematics.device_paramSchema},
+  async function (request, reply) {
+    //extract data
+    const user_id = request.user.uid;
+    const device_id = request.params.device_id;
+
+    //check if it's valid/owned by user
+    const deviceRef = db.ref('devices/' + device_id);
+    const snapshot = await deviceRef.get();
+    const snapshotVal = {...snapshot.val()};
+    if (snapshotVal.user_id !== user_id) {
+      //there is no device under that id that is owned by the user
+      return reply.code(404).send({message: 'There is no device under that id that is owned by the user'});
+    }
+
+    console.log('TESTESTESTESTESTESTETSTESTSETSTSETSET');
+    //opens a http connection
+    reply.raw.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive'
+    }); console.log('ATESTESTESTESTESTESTETSTESTSETSTSETSET');
+    
+    //create a callback (will be used later to detach firebase value listener)
+    const callbackFunction = function (dataSnapshot) {
+      //check if dataSnapshot is still owned by user
+      const value = dataSnapshot.val();
+      if (value.user_id !== user_id) {
+        //stops the function
+        return;
+      }
+      //otherwise, write a "server sent event" payload
+      //sse is a website thing where instead of "browser sends request, server sent reply", they "connection is open via keep-alive, server one sidedly sent data"
+      //sse format: "data: <payload>\n\n", the double newline is there to tell browser that is all the data (what i belief is an eof flag)
+      reply.raw.write(`data: ${JSON.stringify({'device_id': value.device_id, 'state': value.state})}\n\n`);
+    };console.log('BTESTESTESTESTESTESTETSTESTSETSTSETSET');
+
+    //add an event listener to firebase value change event
+    deviceRef.on('value', callbackFunction);
+
+    //close the connection once browser no longer listens to this connection
+    request.raw.on('close', function() {
+      //remove the firebase value event listener
+      deviceRef.off('value', callbackFunction);
+    });
+
+    return reply;
+
+  }
+);
 
 
 
@@ -1117,7 +1171,7 @@ fastify.post(
 
 
 /*================================== Setting up Port and Server ==================================*/
-//import { backend } from '../BackendServerApi.js'; //testing asdf
+//import { backend } from './BackendServerApi.js'; //testing asdf
 //setup ports and connection
 try {
   //listens to a port (3000) in a local host (127.0.0.1)
@@ -1134,7 +1188,8 @@ try {
   
   //testing asdf
   //const result = await backend.Login('dummy@secure.entry.com', 'admin123');
-  //console.log(await backend.GetDevices());
+  //console.log(await backend.PatchDevice('device2', {device_name: 'window_outside_entrance_1'}));
+  
 }
 
 //process the error
