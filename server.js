@@ -13,6 +13,9 @@ import { Schematics } from './schematicsHolder.js';
 //get the function to start mqtt
 import { StartMqtt } from './mqtt.js';
 
+//get the cors plugin
+import { fastifyCors } from '@fastify/cors';
+
 
 
 
@@ -21,6 +24,14 @@ import { StartMqtt } from './mqtt.js';
 //create a fastify object
 const fastify = Fastify({
   logger: true
+});
+
+//register cors plugin to enable cross origin resource sharing
+await fastify.register(fastifyCors, {
+  origin: '*',
+  methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'Cache-Control'],
+  credentials: true
 });
 
 
@@ -1029,13 +1040,14 @@ fastify.get(
       return reply.code(404).send({message: 'There is no device under that id that is owned by the user'});
     }
 
-    console.log('TESTESTESTESTESTESTETSTESTSETSTSETSET');
     //opens a http connection
     reply.raw.writeHead(200, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Credentials': 'true',
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
       'Connection': 'keep-alive'
-    }); console.log('ATESTESTESTESTESTESTETSTESTSETSTSETSET');
+    });
     
     //create a callback (will be used later to detach firebase value listener)
     const callbackFunction = function (dataSnapshot) {
@@ -1049,7 +1061,7 @@ fastify.get(
       //sse is a website thing where instead of "browser sends request, server sent reply", they "connection is open via keep-alive, server one sidedly sent data"
       //sse format: "data: <payload>\n\n", the double newline is there to tell browser that is all the data (what i belief is an eof flag)
       reply.raw.write(`data: ${JSON.stringify({'device_id': value.device_id, 'state': value.state})}\n\n`);
-    };console.log('BTESTESTESTESTESTESTETSTESTSETSTSETSET');
+    };
 
     //add an event listener to firebase value change event
     deviceRef.on('value', callbackFunction);
