@@ -1,2 +1,5 @@
 #ignore dependency
 node_modules/
+
+#ignore every file named:
+BackendServerApi.js
