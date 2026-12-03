@@ -1113,9 +1113,10 @@ fastify.post(
         });
       }
 
-      if (error.firebaseCode === 'WEAK_PASSWORD') {
+      const [firebaseCode, firebaseMessage] = error.firebaseCode.split(':');
+      if (firebaseCode.trim() === 'WEAK_PASSWORD') {
         return reply.code(400).send({
-          message: 'Password is too weak'
+          message: firebaseMessage.trim()
         });
       }
 
