@@ -89,7 +89,7 @@ export function StartMqtt() {
                         '-' + date.getSeconds() +
                         '-' + date.getMilliseconds();
                 const log = {
-                    log_id: "log_"+timestamp,
+                    log_id: "log_"+ device.device_id + '_' + timestamp,
                     device_id: device.device_id,
                     state: device.state,
                     timestamp: timestamp
