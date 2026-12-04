@@ -81,13 +81,15 @@ export function StartMqtt() {
 
                 //if all is clear, log it
                 const date = new Date();
-                const timestamp = '' + date.getFullYear() +
-                        '-' + date.getMonth() +
-                        '-' + date.getDate() +
-                        '+' + date.getHours() +
-                        '-' + date.getMinutes() +
-                        '-' + date.getSeconds() +
-                        '-' + date.getMilliseconds();
+                const timestamp =
+                    '-' + ((date.getMilliseconds()/100>=1)? date.getMilliseconds() : ((date.getMilliseconds()/10>=1)? '0'+date.getMilliseconds() : '00'+date.getMilliseconds())) +
+                    '-' + ((date.getSeconds()/10>=1)? date.getSeconds(): date.getSeconds()) +
+                    '-' + ((date.getMinutes()/10>=1)? date.getMinutes() : '0'+date.getMinutes()) +
+                    '+' + ((date.getHours()/10>=1)? date.getHours() : '0'+date.getHours()) +
+                    '-' + ((date.getDate() / 10 >= 1)? date.getDate() : '0'+date.getDate()) +
+                    '-' + ((date.getMonth() / 10 >= 1)? date.getMonth() : '0'+date.getMonth()) +
+                    '' + date.getFullYear()
+                    ;
                 const log = {
                     log_id: "log_"+ device.device_id + '_' + timestamp,
                     device_id: device.device_id,
