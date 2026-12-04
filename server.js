@@ -65,7 +65,7 @@ fastify.get(
     const snapshot = await db
       .ref('devices')
       .orderByChild("user_id")
-      .equalTo(user_id)
+      .equalTo(user_id, 'user_id')
       .get();
 
     //prepare an empty array that will be returned
@@ -128,7 +128,7 @@ fastify.get(
     const snapshot = await db
       .ref('rooms')
       .orderByChild("user_id")
-      .equalTo(user_id)
+      .equalTo(user_id, 'user_id')
       .get();
 
     //prepare an empty array that will be returned
@@ -190,6 +190,8 @@ fastify.get(
     //get snapshot
     const snapshot = await db
       .ref('logs/' + user_id)
+      .orderByKey()
+      .limitToLast(50)
       .get();
 
     //prepare an empty array that will be returned
@@ -254,6 +256,9 @@ fastify.get(
     //get snapshot
     const snapshot = await db
       .ref('logs/' + user_id + '/')
+      .orderByKey()
+      .equalTo(device_id, 'device_id')
+      .limitToLast(50)
       .get();
 
     //prepare an empty array that will be returned
@@ -330,7 +335,7 @@ fastify.get(
     const rdlinkSnapshot = await db
       .ref('room_device_links')
       .orderByChild('room_id')
-      .equalTo(room_id)
+      .equalTo(room_id, 'room_id')
       .get();
     const devices = [];
     rdlinkSnapshot.forEach(function (childSnapshot) {
@@ -338,9 +343,15 @@ fastify.get(
       devices.push(rdlink.device_id);
     });
 
-    //get snapshot based on the room's device id
+    //get snapshot based on the room's device id //note: this is very inefficient, "what if '/log/userid' contains too many logs?". with that in mind, the more log a user have, the bigger the firebase bandwidth usage. but limiting this first query might result in empty logs (other rooms get a lot of log insert).
+    //note: solution 1, query each device instead and limit it (so there is on missing log). new problem: the more device a room have, the more API calls toward firebase. additionally, there is still the need to sort them out according to timeline.
+    //note: solution 2, limit the first query, even though it might lead to missing data.
+    //note: solution 3, query just like solution 1, and then dump an unsorted data to front end. front end must sort it by themself.
+    //note: solution 4, should have used sql instead of firebase
     const snapshot = await db
       .ref('logs/' + user_id + '/')
+      .orderByKey()
+      .limitToLast(80) /*currently, used solution 2*/
       .get();
 
     //prepare an empty array that will be returned
@@ -388,7 +399,7 @@ fastify.get(
     const rdlinkSnapshot = await db
       .ref('room_device_links')
       .orderByChild('room_id')
-      .equalTo(room_id)
+      .equalTo(room_id, 'room_id')
       .get();
     const devices = [];
     rdlinkSnapshot.forEach(function (childSnapshot) {
@@ -442,7 +453,7 @@ fastify.get(
     const snapshot = await db
       .ref('room_device_links/')
       .orderByChild('device_id')
-      .equalTo(device_id)
+      .equalTo(device_id, 'device_id')
       .get();
 
     //insert data to array
@@ -487,7 +498,7 @@ fastify.get(
     const snapshot = await db
       .ref('room_device_links/')
       .orderByChild('room_id')
-      .equalTo(room_id)
+      .equalTo(room_id, 'room_id')
       .get();
 
     //insert data to array
@@ -626,7 +637,7 @@ fastify.post(
     //query user's rdlink
     const rdlinkSnapshot = await db.ref('room_device_links')
       .orderByChild('user_id')
-      .equalTo(user_id)
+      .equalTo(user_id, 'user_id')
       .get();
 
     //look for any rdlink that have the same room_id and device_id
@@ -854,7 +865,7 @@ fastify.patch(
     //query all the rdlinks from user
     const rdlinkSnapshot = await db.ref('room_device_links')
       .orderByChild('user_id')
-      .equalTo(user_id)
+      .equalTo(user_id, 'user_id')
       .get();
 
     //look for any rdlink that have the same room_id and device_id
@@ -1070,6 +1081,67 @@ fastify.get(
     request.raw.on('close', function() {
       //remove the firebase value event listener
       deviceRef.off('value', callbackFunction);
+    });
+
+    return reply;
+
+  }
+);
+
+
+
+
+
+//ListenLogUpdate: get 50 most recent logs from user
+fastify.get(
+  '/logs/events',
+  {preHandler: requireAuth},
+  async function (request, reply) {
+    //extract data
+    const user_id = request.user.uid;
+
+    //check if owner have logs
+    const logRef = db.ref('logs/' + user_id);
+    const snapshot = await logRef
+      .orderByKey()
+      .limitToLast(50)
+      .get();
+    const snapshotVal = {...snapshot.val()};
+    if (snapshotVal.user_id !== user_id) {
+      //there is no device under that id that is owned by the user
+      return reply.code(404).send({message: 'There is no device under that id that is owned by the user'});
+    }
+
+    //opens a http connection
+    reply.raw.writeHead(200, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Credentials': 'true',
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive'
+    });
+    
+    //create a callback (will be used later to detach firebase value listener)
+    const callbackFunction = function (dataSnapshot) {
+      //check if dataSnapshot is still owned by user
+      const value = dataSnapshot.val();
+      if (value.user_id !== user_id) {
+        //stops the function
+        return;
+      }
+      //otherwise, write a "server sent event" payload
+      //sse is a website thing where instead of "browser sends request, server sent reply", they "connection is open via keep-alive, server one sidedly sent data"
+      //sse format: "data: <payload>\n\n", the double newline is there to tell browser that is all the data (what i belief is an eof flag)
+      //reply.raw.write(`data: ${JSON.stringify({'device_id': value.device_id, 'state': value.state})}\n\n`);
+    };
+
+    //add an event listener to firebase value change event
+    logRef.on('value', callbackFunction);
+
+    //close the connection once browser no longer listens to this connection
+    request.raw.on('close', function() {
+      //remove the firebase value event listener
+      logRef.off('value', callbackFunction);
     });
 
     return reply;
