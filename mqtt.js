@@ -80,6 +80,7 @@ export function StartMqtt() {
                 }
 
                 //if all is clear, log it
+                const date = new Date();
                 const timestamp = '' + date.getFullYear() +
                         '-' + date.getMonth() +
                         '-' + date.getDate() +
@@ -93,7 +94,6 @@ export function StartMqtt() {
                     state: device.state,
                     timestamp: timestamp
                 };
-                const date = new Date();
                 const logRef = db.ref('logs/'+device.user_id+'/'+log.log_id).set(log);
 
                 //and then update the device / create device
