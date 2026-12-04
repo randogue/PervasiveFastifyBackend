@@ -82,13 +82,13 @@ export function StartMqtt() {
                 //if all is clear, log it
                 const date = new Date();
                 const timestamp =
-                    '' + ((date.getMilliseconds()/100>=1)? date.getMilliseconds() : ((date.getMilliseconds()/10>=1)? '0'+date.getMilliseconds() : '00'+date.getMilliseconds())) +
-                    '-' + ((date.getSeconds()/10>=1)? date.getSeconds(): '0'+date.getSeconds()) +
-                    '-' + ((date.getMinutes()/10>=1)? date.getMinutes() : '0'+date.getMinutes()) +
-                    '-' + ((date.getHours()/10>=1)? date.getHours() : '0'+date.getHours()) +
-                    '+' + ((date.getDate() / 10 >= 1)? date.getDate() : '0'+date.getDate()) +
+                    '' + date.getFullYear() +
                     '-' + ((date.getMonth() / 10 >= 1)? date.getMonth() : '0'+date.getMonth()) +
-                    '-' + date.getFullYear()
+                    '-' + ((date.getDate() / 10 >= 1)? date.getDate() : '0'+date.getDate()) +
+                    '+' + ((date.getHours()/10>=1)? date.getHours() : '0'+date.getHours()) +
+                    '-' + ((date.getMinutes()/10>=1)? date.getMinutes() : '0'+date.getMinutes()) +
+                    '-' + ((date.getSeconds()/10>=1)? date.getSeconds(): '0'+date.getSeconds()) +
+                    '-' + ((date.getMilliseconds()/100>=1)? date.getMilliseconds() : ((date.getMilliseconds()/10>=1)? '0'+date.getMilliseconds() : '00'+date.getMilliseconds()))
                     ;
                 const log = {
                     log_id: "log_"+ device.device_id + '_' + timestamp,
