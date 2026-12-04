@@ -83,7 +83,7 @@ fastify.get(
       return reply.code(404).send({ message: 'Data not found' });
     }
     //return devices
-    return { devices };
+    return reply.send({data: devices});
   }
 );
 
@@ -110,7 +110,7 @@ fastify.get(
     }
 
     //return devices
-    return reply.send(device);
+    return reply.send({data: device});
   }
 );
 
@@ -146,7 +146,7 @@ fastify.get(
       return reply.code(404).send({ message: 'Data not found' });
     }
     //return rooms
-    return reply.send({ rooms });
+    return reply.send({data: rooms});
   }
 );
 
@@ -173,7 +173,7 @@ fastify.get(
     }
 
     //return room
-    return reply.send({ room });
+    return reply.send({data: room});
   }
 );
 
@@ -207,7 +207,7 @@ fastify.get(
       return reply.code(404).send({ message: 'Data not found' });
     }
     //return logs
-    return { logs };
+    return reply.send({data: logs});
   }
 );
 
@@ -236,7 +236,7 @@ fastify.get(
     }
 
     //return logs
-    return reply.send(log);
+    return reply.send({data: log});
   }
 );
 
@@ -273,7 +273,7 @@ fastify.get(
       return reply.code(404).send({ message: 'Data not found' });
     }
     //return logs
-    return reply.send({ logs });
+    return reply.send({data: logs});
   }
 );
 
@@ -301,7 +301,7 @@ fastify.get(
     }
 
     //return logs
-    return reply.send(log);
+    return reply.send({data: log});
   }
 );
 
@@ -358,7 +358,7 @@ fastify.get(
       return reply.code(404).send({ message: 'Data not found' });
     }
     //return log
-    return reply.send(logs);
+    return reply.send({data: logs});
   }
 );
 
@@ -408,7 +408,7 @@ fastify.get(
     }
 
     //return log
-    return reply.send(log);
+    return reply.send({data: log});
   }
 );
 
@@ -453,7 +453,7 @@ fastify.get(
     });
 
     //return rdlinks
-    return reply.send({ rdlinks });
+    return reply.send({ data: rdlinks });
   }
 );
 
@@ -498,7 +498,7 @@ fastify.get(
     });
 
     //return rdlinks
-    return reply.send({ rdlinks });
+    return reply.send({ data: rdlinks });
   }
 );
 
@@ -538,7 +538,7 @@ fastify.post(
       y: y
     });
 
-    return reply.code(201).send({
+    return reply.code(201).send({data: {
         device_id: device_id,
         user_id: user_id,
         device_name: device_name,
@@ -546,7 +546,7 @@ fastify.post(
         state: state,
         x: x,
         y: y
-    });
+    }});
   }
 );
 
@@ -582,7 +582,7 @@ fastify.post(
     });
 
     //respond
-    return reply.code(201).send({
+    return reply.code(201).send({data: {
         room_id: new_room_id,
         user_id: user_id,
         room_name: room_name,
@@ -590,7 +590,7 @@ fastify.post(
         height: height,
         x: x,
         y: y
-    });
+    }});
   }
 );
 
@@ -619,7 +619,7 @@ fastify.post(
       .get();
     const device = {...deviceSnapshot.val()};
     if (device.user_id !== user_id) {
-      return reply.code(404).send('Data not found');
+      return reply.code(404).send({message: 'Data not found'});
     }
 
     //to prevent the creation of duplicate
@@ -658,12 +658,12 @@ fastify.post(
     });
 
     //respond
-    return reply.code(201).send({
+    return reply.code(201).send({data: {
       rdlink_id: new_rdlink_id,
       user_id: user_id,
       room_id: room_id,
       device_id: device_id
-    });
+    }});
   }
 );
 
@@ -728,9 +728,9 @@ fastify.patch(
     const newSnapshot = await deviceRef.get();
 
     //return latest device data
-    return reply.send({
+    return reply.send({data: {
       ...newSnapshot.val()
-    })
+    }})
   }
 );
 
@@ -783,9 +783,9 @@ fastify.patch(
     const newSnapshot = await roomRef.get();
 
     //return latest room data
-    return reply.send({
+    return reply.send({data: {
       ...newSnapshot.val()
-    })
+    }})
   }
 );
 
@@ -878,9 +878,9 @@ fastify.patch(
     const newSnapshot = await rdlinkRef.get();
 
     //return latest rdlink data
-    return reply.send({
+    return reply.send({data: {
       ...newSnapshot.val()
-    });
+    }});
   }
 );
 
@@ -910,10 +910,10 @@ fastify.delete(
     //delete firebase data
     deviceRef.remove();
 
-    return reply.send({
+    return reply.send({data: {
       message: `Device (id: ${device.device_id}) deleted`,
       device_id: device.device_id
-    });
+    }});
   }
 );
 
@@ -943,10 +943,10 @@ fastify.delete(
     //delete firebase data
     roomRef.remove();
 
-    return reply.send({
+    return reply.send({data: {
       message: `Room (id: ${room.room_id}) deleted`,
       room_id: room.room_id
-    });
+    }});
   }
 );
 
@@ -976,10 +976,10 @@ fastify.delete(
     //delete firebase data
     logRef.remove();
 
-    return reply.send({
+    return reply.send({data: {
       message: `Log (id: ${log.log_id}) deleted`,
       log_id: log.log_id
-    });
+    }});
   }
 );
 
@@ -1009,10 +1009,10 @@ fastify.delete(
     //delete firebase data
     rdlinkRef.remove();
 
-    return reply.send({
+    return reply.send({data: {
       message: `Room device link (id: ${rdlink.rdlink_id}) deleted`,
       rdlink_id: rdlink.rdlink_id
-    });
+    }});
   }
 );
 
@@ -1099,12 +1099,12 @@ fastify.post(
       const result = await registerUser(email, password);
 
       //returns the result
-      return reply.code(201).send({
+      return reply.code(201).send({data: {
         uid: result.localId,
         idToken: result.idToken,
         refreshToken: result.refreshToken,
         expiresIn: result.expiresIn
-      });
+      }});
     }
     catch (error) {
       if (error.firebaseCode === 'EMAIL_EXISTS') {
@@ -1145,12 +1145,12 @@ fastify.post(
       const result = await loginUser(email, password);
 
       //return the result
-      return {
+      return reply.send({data: {
         uid: result.localId,
         idToken: result.idToken,
         refreshToken: result.refreshToken,
         expiresIn: result.expiresIn
-      };
+      }});
     }
     catch (error) {
       const firebaseCode = error.firebaseCode;
