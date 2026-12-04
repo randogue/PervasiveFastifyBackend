@@ -80,23 +80,21 @@ export function StartMqtt() {
                 }
 
                 //if all is clear, log it
-                const date = new Date();
-                const logRef = db.ref('logs/'+device.user_id).push();
-                const log_id = logRef.key;
-                const log = {
-                    log_id: log_id,
-                    device_id: device.device_id,
-                    state: device.state,
-                    timestamp:
-                        '' + date.getFullYear() +
+                const timestamp = '' + date.getFullYear() +
                         '-' + date.getMonth() +
                         '-' + date.getDate() +
-                        ' ' + date.getHours() +
+                        '+' + date.getHours() +
                         '-' + date.getMinutes() +
                         '-' + date.getSeconds() +
-                        '-' + date.getMilliseconds()
+                        '-' + date.getMilliseconds();
+                const log = {
+                    log_id: "log_"+timestamp,
+                    device_id: device.device_id,
+                    state: device.state,
+                    timestamp: timestamp
                 };
-                logRef.set(log);
+                const date = new Date();
+                const logRef = db.ref('logs/'+device.user_id+'/'+log.log_id).set(log);
 
                 //and then update the device / create device
                 const deviceRef = db.ref('devices/' + device.device_id);
