@@ -6,3 +6,6 @@ BackendServerApi.js
 
 #ignore file in this directory named:
 /Testing.js
+
+#ignore secret file
+.env
