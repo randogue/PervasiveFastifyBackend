@@ -351,7 +351,7 @@ fastify.get(
     const snapshot = await db
       .ref('logs/' + user_id + '/')
       .orderByKey()
-      .limitToLast(80) /*currently, used solution 2*/
+      .limitToLast(80) /*currently, used solution 2 //limitation: there might be missing data when other rooms often get log inserts*/
       .get();
 
     //prepare an empty array that will be returned
