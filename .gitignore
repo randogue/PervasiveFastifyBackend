@@ -9,3 +9,9 @@ BackendServerApi.js
 
 #ignore secret file
 .env
+.env.*
+*.log
+
+serviceAccount*.json
+*service-account*.json
+firebase-adminsdk*.json
