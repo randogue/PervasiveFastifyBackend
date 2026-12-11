@@ -1035,7 +1035,7 @@ fastify.delete(
 
 //Device state
 fastify.get(
-  '/devices/:device_id/events',
+  '/events/devices/:device_id',
   {preHandler: requireAuth, schema: Schematics.device_paramSchema},
   async function (request, reply) {
     //extract data
@@ -1094,7 +1094,7 @@ fastify.get(
 
 //ListenLogUpdate: get 50 most recent logs from user
 fastify.get(
-  '/logs/events',
+  '/events/logs',
   {preHandler: requireAuth},
   async function (request, reply) {
     //extract data
