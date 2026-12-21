@@ -256,8 +256,8 @@ fastify.get(
     //get snapshot
     const snapshot = await db
       .ref('logs/' + user_id + '/')
-      .orderByKey()
-      .equalTo(device_id, 'device_id')
+      .orderByChild('device_id')
+      .equalTo(device_id)
       .limitToLast(50)
       .get();
 
