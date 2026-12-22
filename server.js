@@ -723,7 +723,7 @@ fastify.patch(
       if (request.body.state !== 'closed') {
         request.body.state = 'open';
       }
-      updates.device_type = request.body.device_type;
+      updates.state = request.body.state;
     }
     if (request.body.x !== undefined) {
       updates.x = request.body.x;
@@ -937,7 +937,7 @@ fastify.patch(
       if (request.body.state !== 'closed') {
         request.body.state = 'open';
       }
-      updates.device_type = request.body.device_type;
+      updates.state = request.body.state;
     }
     if (request.body.x !== undefined) {
       updates.x = request.body.x;
@@ -948,6 +948,55 @@ fastify.patch(
 
     //update ownership
     updates.user_id = user_id;
+
+    //send payload to firebase via update
+    await deviceRef.update(updates);
+
+    //get latest device data
+    const newSnapshot = await deviceRef.get();
+
+    //return latest device data
+    return reply.send({data: {
+      ...newSnapshot.val()
+    }})
+  }
+);
+
+
+
+
+
+//Remove an owned device
+fastify.patch(
+  '/remove/device/:device_id',
+  {preHandler: requireAuth, schema: Schematics.device_paramSchema},
+  async function(request, reply) {
+    //extract request
+    const user_id = request.user.uid;
+    const device_id = request.params.device_id;
+
+    //find device
+    const deviceRef = db.ref('/devices/' + device_id);
+
+    //get data
+    const deviceSnapshot = await deviceRef.get();
+    const device = {...deviceSnapshot.val()};
+
+    //validate data
+    if (device.user_id !== user_id) {
+      return reply.code(404).send({message: 'Data not found'});
+    }
+
+    //prepare the update payload (updates: [device_name, device_type, state, x, y])
+    const updates = {};
+    updates.device_name = "new device";
+    updates.device_type = 'window';
+    updates.state = 'open';
+    updates.x = 0;
+    updates.y = 0;
+
+    //remove ownership
+    updates.user_id = 'ownerless';
 
     //send payload to firebase via update
     await deviceRef.update(updates);
