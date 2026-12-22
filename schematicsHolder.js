@@ -169,15 +169,9 @@ schemaHolder.create_device_bodySchema = {
 schemaHolder.create_room_bodySchema = {
     body: {
         type: 'object',
-        required: ['room_id', 'room_name', 'height', 'width', 'x', 'y'],
+        required: ['room_name', 'height', 'width', 'x', 'y'],
         additionalProperties: false,
         properties: {
-            room_id: {
-                type: 'string',
-                minLength: 1,
-                maxLength: 200,
-                pattern: '^[a-zA-Z0-9-_]+$'
-            },
             room_name: {
                 type: 'string',
                 minLength: 1,
