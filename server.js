@@ -706,7 +706,7 @@ fastify.patch(
       return reply.code(404).send({message: 'Data not found'});
     }
 
-    //prepare the update payload (updates: [device_name, device_type, x, y])
+    //prepare the update payload (updates: [device_name, device_type, state, x, y])
     const updates = {};
     if (request.body.device_name !== undefined) {
       updates.device_name = request.body.device_name.trim();
@@ -892,6 +892,73 @@ fastify.patch(
     return reply.send({data: {
       ...newSnapshot.val()
     }});
+  }
+);
+
+
+
+
+
+//Register an ownerless active device
+fastify.patch(
+  '/register/device/:device_id',
+  {preHandler: requireAuth, schema: Schematics.device_paramSchema},
+  async function(request, reply) {
+    //extract request
+    const user_id = request.user.uid;
+    const device_id = request.params.device_id;
+
+    //find device
+    const deviceRef = db.ref('/devices/' + device_id);
+
+    //get data
+    const deviceSnapshot = await deviceRef.get();
+    const device = {...deviceSnapshot.val()};
+
+    //validate data
+    if (device.user_id !== "ownerless") {
+      return reply.code(404).send({message: 'Data not found'});
+    }
+
+    //prepare the update payload (updates: [device_name, device_type, state, x, y])
+    const updates = {};
+    if (request.body.device_name !== undefined) {
+      updates.device_name = request.body.device_name.trim();
+    }
+    if (request.body.device_type !== undefined) {
+      //can only be window or door (default: window)
+      if (request.body.device_type !== 'door') { //if it's not door, change to window, if its door, proceed
+        request.body.device_type = 'window';
+      }
+      updates.device_type = request.body.device_type;
+    }
+    if (request.body.state !== undefined) {
+      //can only be window or door (default: open)
+      if (request.body.state !== 'closed') {
+        request.body.state = 'open';
+      }
+      updates.device_type = request.body.device_type;
+    }
+    if (request.body.x !== undefined) {
+      updates.x = request.body.x;
+    }
+    if (request.body.y !== undefined) {
+      updates.y = request.body.y;
+    }
+
+    //update ownership
+    updates.user_id = user_id;
+
+    //send payload to firebase via update
+    await deviceRef.update(updates);
+
+    //get latest device data
+    const newSnapshot = await deviceRef.get();
+
+    //return latest device data
+    return reply.send({data: {
+      ...newSnapshot.val()
+    }})
   }
 );
 
